@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Communes du Parc national des Pyrénées</title>
+  <link rel="icon" href="data:,">
+
+  <link
+    href="https://unpkg.com/maplibre-gl@6.16.0/dist/maplibre-gl.css"
+    rel="stylesheet"
+  >
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #26332b;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+    }
+
+    .panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 2;
+      width: 330px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 10px;
+      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.2);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      line-height: 1.3;
+    }
+
+    h2 {
+      margin: 20px 0 10px;
+      font-size: 15px;
+    }
+
+    p {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .intro {
+      color: #59665d;
+    }
+
+    .control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+      font-size: 13px;
+    }
+
+    .control input {
+      accent-color: #26734d;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 8px 0;
+      font-size: 12px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 15px;
+      flex-shrink: 0;
+      border: 1px solid #536257;
+    }
+
+    .separator {
+      margin: 17px 0;
+      border: 0;
+      border-top: 1px solid #e1e6e2;
+    }
+
+    select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #cbd4ce;
+      border-radius: 5px;
+      background: white;
+    }
+
+    .info {
+      padding: 10px;
+      background: #f1f5f2;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .info strong {
+      color: #245c3e;
+    }
+
+    .limite {
+      display: inline-block;
+      width: 28px;
+      flex-shrink: 0;
+    }
+
+    .limite-coeur {
+      border-top: 3px solid #174a2a;
+    }
+
+    .limite-aire {
+      border-top: 2px dashed #477b9e;
+    }
+
+    /* Adaptation aux téléphones */
+    @media (max-width: 650px) {
+
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      #map {
+        position: relative;
+        inset: auto;
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+      }
+
+      .panel {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        max-height: 43vh;
+        max-height: 43dvh;
+        flex-shrink: 0;
+        padding: 14px;
+        border-radius: 0;
+        overflow-y: auto;
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.15);
+      }
+
+      h1 {
+        font-size: 17px;
+      }
+
+      h2 {
+        font-size: 14px;
+        margin: 14px 0 8px;
+      }
+
+      .control {
+        min-height: 32px;
+        font-size: 14px;
+      }
+
+      .control input {
+        width: 18px;
+        height: 18px;
+      }
+
+      .legend-item {
+        font-size: 13px;
+      }
+
+      .info {
+        font-size: 14px;
+      }
+
+      select {
+        font-size: 16px;
+      }
+
+      .separator {
+        margin: 12px 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <aside class="panel">
+    <h1>Les communes du Parc national des Pyrénées</h1>
+
+    <h2>Fiche communale</h2>
+
+    <div id="informations" class="info">
+      Touchez une commune ou un cercle pour consulter
+      ses informations.
+    </div>
+
+    <p class="intro">
+      Exploration des communes ayant une partie de leur territoire
+      dans le cœur ou l'aire d'adhésion du Parc national.
+    </p>
+    <hr class="separator">
+
+    <h2>Affichage des couches</h2>
+
+    <label class="control">
+      <input type="checkbox" id="toggle-communes" checked>
+      Communes étudiées
+    </label>
+
+    <label class="control">
+      <input type="checkbox" id="toggle-population" checked>
+      Population des communes
+    </label>
+
+    <label class="control">
+      <input type="checkbox" id="toggle-coeur" checked>
+      Limite du cœur du Parc
+    </label>
+
+    <label class="control">
+      <input type="checkbox" id="toggle-aire" checked>
+      Limite de l'aire d'adhésion
+    </label>
+
+    <h2><label for="filtre-departement">Filtrer par département</label></h2>
+
+    <select id="filtre-departement">
+      <option value="tous">Tous les départements</option>
+      <option value="65">Hautes-Pyrénées</option>
+      <option value="64">Pyrénées-Atlantiques</option>
+    </select>
+
+    <hr class="separator">
+
+    <h2>Part du territoire communal dans le cœur</h2>
+
+    <div class="legend-item">
+      <span class="swatch" style="background:#f7fcf5"></span>
+      0 % (absence de cœur ou intersection ≤ 100 m²)
+    </div>
+
+    <div class="legend-item">
+      <span class="swatch" style="background:#c7e9c0"></span>
+      ]0 ; 10] %
+    </div>
+
+    <div class="legend-item">
+      <span class="swatch" style="background:#a1d99b"></span>
+      ]10 ; 20] %
+    </div>
+
+    <div class="legend-item">
+      <span class="swatch" style="background:#74c476"></span>
+      ]20 ; 30] %
+    </div>
+
+    <div class="legend-item">
+      <span class="swatch" style="background:#31a354"></span>
+      ]30 ; 45] %
+    </div>
+
+    <div class="legend-item">
+      <span class="swatch" style="background:#006d2c"></span>
+      ]45 ; 61] %
+    </div>
+
+    <hr class="separator">
+
+    <h2>Population communale</h2>
+
+    <svg
+      width="100%"
+      height="85"
+      role="img"
+      aria-label="Légende des cercles proportionnels à la population"
+    >
+      <g fill="#e68a36" fill-opacity="0.8" stroke="#804619" stroke-width="0.7">
+        <circle cx="30" cy="52" r="3" />
+        <circle cx="110" cy="45.51" r="9.49" />
+        <circle cx="205" cy="29.79" r="25.21" />
+      </g>
+
+      <g font-size="11" text-anchor="middle" fill="#26332b">
+        <text x="30" y="74">100</text>
+        <text x="110" y="74">1 000</text>
+        <text x="205" y="74">7 060</text>
+      </g>
+    </svg>
+
+    <p class="intro">
+      La surface des cercles est proportionnelle
+      au nombre total d'habitants de chaque commune.
+    </p>
+
+    <hr class="separator">
+
+    <h2>Limites du Parc national</h2>
+
+    <div class="legend-item">
+      <span class="limite limite-coeur"></span>
+      Cœur du Parc
+    </div>
+
+    <div class="legend-item">
+      <span class="limite limite-aire"></span>
+      Aire d'adhésion
+    </div>
+
+    <p class="intro">
+      Limites du Parc, distinctes des limites communales.
+    </p>
+
+    <hr class="separator">
+
+    <h2>Sources et crédits</h2>
+
+    <p class="intro">
+      <strong>Fond cartographique :</strong> Plan IGN © IGN.
+    </p>
+
+    <p class="intro">
+      <strong>Limites communales :</strong>
+      IGN, ADMIN EXPRESS COG CARTO PE et
+      ADMIN EXPRESS COG, édition 2026.
+    </p>
+
+    <p class="intro">
+      <strong>Population :</strong>
+      INSEE, population municipale 2022,
+      reprise d'ADMIN EXPRESS.
+    </p>
+
+    <p class="intro">
+      <strong>Cœur et aire d'adhésion :</strong>
+      DREAL Nouvelle-Aquitaine, WFS SIGENA,
+      couche n_enp_pn_s_r75,
+      validation du 15 septembre 2024.
+    </p>
+
+    <p class="intro">
+      <strong>Licence des données thématiques :</strong>
+      Licence Ouverte 2.0 (Etalab).
+    </p>
+  </aside>
+
+  <script type="module">
+    import * as maplibregl from
+      "https://unpkg.com/maplibre-gl@6.16.0/dist/maplibre-gl.mjs";
+    import { Protocol } from
+      "https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/+esm";
+
+    // 1. Initialisation de la carte et du protocole PMTiles
+    const protocol = new Protocol();
+    maplibregl.addProtocol("pmtiles", protocol.tile);
+
+    const adressePMTiles = new URL(
+      "communes_parc_complet.pmtiles", window.location.href
+    ).toString();
+
+    const mobile = window.matchMedia("(max-width: 650px)");
+    const panneau = document.querySelector(".panel");
+    const informations = document.getElementById("informations");
+    const sansSurvol = ["==", ["get", "code_insee"], ""];
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/standard.json",
+      center: [-0.15, 42.85],
+      zoom: 8,
+      maxZoom: 16
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), "top-left");
+    map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+
+    // 2. Fonctions utilisées par les interactions
+    function formaterNombre(valeur, decimales = 0) {
+      return Number(valeur).toLocaleString("fr-FR", {
+        maximumFractionDigits: decimales
+      });
+    }
+
+    function afficherFiche(commune) {
+      // textContent évite d'interpréter les attributs comme du HTML.
+      const titre = document.createElement("strong");
+      titre.textContent = commune.nom || "Commune";
+      informations.replaceChildren(titre);
+
+      const details = [
+        `Département : ${commune.departement}`,
+        `Code INSEE : ${commune.code_insee}`,
+        `Population communale : ${formaterNombre(commune.population)} habitants`,
+        `Date de la population : ${commune.date_population ?? "Non renseignée"}`,
+        `Superficie communale : ${formaterNombre(commune.surface_km2, 2)} km²`,
+        `Superficie dans le cœur : ${formaterNombre(commune.surface_coeur_km2, 3)} km²`,
+        `Part du territoire dans le cœur : ${formaterNombre(commune.part_coeur_pct, 2)} %`
+      ];
+
+      for (const detail of details) {
+        const ligne = document.createElement("div");
+        ligne.textContent = detail;
+        informations.appendChild(ligne);
+      }
+
+      if (mobile.matches) panneau.scrollTop = 0;
+    }
+
+    // Une même fonction relie chaque case à ses couches MapLibre.
+    function lierVisibilite(id, couches) {
+      document.getElementById(id).addEventListener("change", (event) => {
+        const visibilite = event.target.checked ? "visible" : "none";
+        for (const couche of couches) {
+          map.setLayoutProperty(couche, "visibility", visibilite);
+        }
+      });
+    }
+
+    map.on("load", () => {
+      // 3. Une seule source vectorielle pour les quatre couches du PMTiles
+      map.addSource("communes", {
+        type: "vector",
+        url: "pmtiles://" + adressePMTiles,
+        attribution: "IGN, ADMIN EXPRESS ; INSEE, population municipale ; DREAL Nouvelle-Aquitaine"
+      });
+
+      // 4. Représentation cartographique (ordre de dessin : du fond aux cercles)
+      // Surfaces du Parc
+      map.addLayer({
+        id: "aire-parc-remplissage",
+        type: "fill",
+        source: "communes",
+        "source-layer": "aire",
+        paint: {
+          "fill-color": "#b9d8b7",
+          "fill-opacity": 0.18
+        }
+      });
+
+      map.addLayer({
+        id: "coeur-parc-remplissage",
+        type: "fill",
+        source: "communes",
+        "source-layer": "coeur",
+        paint: {
+          "fill-color": "#276b3d",
+          "fill-opacity": 0.18
+        }
+      });
+
+      // Carte choroplèthe : part du territoire communal dans le cœur
+      map.addLayer({
+        id: "communes-remplissage",
+        type: "fill",
+        source: "communes",
+        "source-layer": "communes",
+        paint: {
+          "fill-color": [
+            "match", ["get", "classe_coeur"],
+            "0 %", "#f7fcf5",
+            "]0 ; 10] %", "#c7e9c0",
+            "]10 ; 20] %", "#a1d99b",
+            "]20 ; 30] %", "#74c476",
+            "]30 ; 45] %", "#31a354",
+            "]45 ; 61] %", "#006d2c",
+            "#808080"
+          ],
+          "fill-opacity": 0.78,
+          "fill-outline-color": "#536257"
+        }
+      });
+
+      // Contours communaux et limites du Parc
+      map.addLayer({
+        id: "communes-contours",
+        type: "line",
+        source: "communes",
+        "source-layer": "communes",
+        paint: {
+          "line-color": "#536257",
+          "line-width": 0.7
+        }
+      });
+
+      map.addLayer({
+        id: "aire-parc-contour",
+        type: "line",
+        source: "communes",
+        "source-layer": "aire",
+        paint: {
+          "line-color": "#477b9e",
+          "line-width": 2,
+          "line-dasharray": [3, 2]
+        }
+      });
+
+      map.addLayer({
+        id: "coeur-parc-contour",
+        type: "line",
+        source: "communes",
+        "source-layer": "coeur",
+        paint: {
+          "line-color": "#174a2a",
+          "line-width": 2.5
+        }
+      });
+
+      // Contour de la commune survolée (vide à l'ouverture)
+      map.addLayer({
+        id: "communes-survol",
+        type: "line",
+        source: "communes",
+        "source-layer": "communes",
+        paint: {
+          "line-color": "#172b20",
+          "line-width": 2.5
+        },
+        filter: sansSurvol
+      });
+
+      // Population : surface des cercles proportionnelle à l'effectif.
+      // Les grands cercles sont dessinés avant les petits.
+      map.addLayer({
+        id: "population-cercles",
+        type: "circle",
+        source: "communes",
+        "source-layer": "population",
+        layout: {
+          "circle-sort-key": ["-", 0, ["to-number", ["get", "population"]]]
+        },
+        paint: {
+          "circle-radius": ["*", 0.30, ["sqrt", ["to-number", ["get", "population"]]]],
+          "circle-color": "#e68a36",
+          "circle-opacity": 0.80,
+          "circle-stroke-color": "#804619",
+          "circle-stroke-width": 0.7
+        }
+      });
+
+      // 5. Survol et fiche communale au clic ou au toucher
+      map.on("mousemove", "communes-remplissage", (event) => {
+        map.getCanvas().style.cursor = "pointer";
+        const code = event.features[0].properties.code_insee;
+        map.setFilter("communes-survol", ["==", ["get", "code_insee"], code]);
+      });
+
+      map.on("mouseleave", "communes-remplissage", () => {
+        map.getCanvas().style.cursor = "";
+        map.setFilter("communes-survol", sansSurvol);
+      });
+
+      map.on("click", (event) => {
+        const cercles = map.queryRenderedFeatures(event.point, {
+          layers: ["population-cercles"]
+        });
+        const polygones = map.queryRenderedFeatures(event.point, {
+          layers: ["communes-remplissage"]
+        });
+        const selection = cercles[0] || polygones[0];
+        if (selection) afficherFiche(selection.properties);
+      });
+
+      // 6. Filtre départemental commun aux polygones et aux cercles
+      document.getElementById("filtre-departement").addEventListener("change", (event) => {
+        const departement = event.target.value;
+        const filtre = departement === "tous"
+          ? null
+          : ["==", ["get", "departement"], departement];
+
+        for (const couche of ["communes-remplissage", "communes-contours", "population-cercles"]) {
+          map.setFilter(couche, filtre);
+        }
+        map.setFilter("communes-survol", sansSurvol);
+      });
+
+      // 7. Affichage indépendant des couches
+      lierVisibilite("toggle-communes", [
+        "communes-remplissage", "communes-contours", "communes-survol"
+      ]);
+      lierVisibilite("toggle-population", ["population-cercles"]);
+      lierVisibilite("toggle-coeur", ["coeur-parc-remplissage", "coeur-parc-contour"]);
+      lierVisibilite("toggle-aire", ["aire-parc-remplissage", "aire-parc-contour"]);
+
+      // 8. Cadrage initial adapté à la taille de l'écran
+      map.fitBounds(
+        [[-0.697, 42.673], [0.367, 43.178]],
+        {
+          padding: mobile.matches
+            ? 20
+            : { top: 50, bottom: 50, left: 50, right: 370 },
+          duration: 1000
+        }
+      );
+    });
+
+    // Les erreurs de chargement restent visibles dans la console.
+    map.on("error", (event) => {
+      console.error("Erreur MapLibre :", event.error);
+    });
+  </script>
+</body>
+</html>
